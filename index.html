@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>サイトストラクチャ変換ツール</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(160deg, #0b0f1e 0%, #111827 60%, #0d1526 100%);
+    font-family: 'Segoe UI', 'Noto Sans JP', sans-serif;
+    color: #dde3f0;
+  }
+  header {
+    border-bottom: 1px solid rgba(100,180,255,0.12);
+    padding: 20px 40px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.02);
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, #4facfe, #00f2fe);
+    border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; box-shadow: 0 0 20px rgba(79,172,254,0.35); flex-shrink: 0;
+  }
+  .header-title { font-size: 17px; font-weight: 700; letter-spacing: 0.03em; }
+  .header-sub { font-size: 11px; color: #5c7ba0; margin-top: 2px; }
+  .btn-sample {
+    background: rgba(79,172,254,0.1); border: 1px solid rgba(79,172,254,0.25);
+    border-radius: 7px; padding: 7px 14px; font-size: 12px; color: #6eb5f5;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn-sample:hover { opacity: 0.85; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 36px 24px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+
+  .section-label {
+    font-size: 11px; color: #5c7ba0; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px;
+  }
+  .drop-zone {
+    border: 1px solid rgba(79,172,254,0.2); border-radius: 12px;
+    background: rgba(255,255,255,0.03); overflow: hidden; transition: all 0.2s;
+  }
+  .drop-zone.dragging { border-color: rgba(79,172,254,0.6); background: rgba(79,172,254,0.06); }
+  #inputArea {
+    width: 100%; height: 280px;
+    background: transparent; border: none; outline: none;
+    color: #dde3f0; font-size: 12.5px; line-height: 1.7;
+    padding: 16px; resize: vertical;
+    font-family: 'Consolas', 'Menlo', monospace;
+  }
+  #inputArea::placeholder { color: #2a3f58; }
+  .drop-footer {
+    padding: 10px 16px; border-top: 1px solid rgba(79,172,254,0.1);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  #rowCount { font-size: 11px; color: #4a6480; }
+  .btn-file {
+    background: rgba(79,172,254,0.1); border: 1px solid rgba(79,172,254,0.2);
+    border-radius: 6px; padding: 5px 12px; font-size: 11px; color: #6eb5f5;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn-file:hover { opacity: 0.85; }
+
+  .format-hint {
+    margin-top: 12px; padding: 12px 16px;
+    background: rgba(79,172,254,0.05); border: 1px solid rgba(79,172,254,0.12);
+    border-radius: 8px; font-size: 11px; color: #5c7ba0; line-height: 1.8;
+  }
+  .format-hint strong { color: #6eb5f5; display: block; margin-bottom: 4px; }
+  .format-hint code { color: #a0c4f8; }
+  .format-hint .note { margin-top: 4px; }
+
+  #errorBox {
+    display: none; margin-top: 12px; padding: 10px 14px;
+    background: rgba(245,101,101,0.12); border: 1px solid rgba(245,101,101,0.3);
+    border-radius: 8px; font-size: 12px; color: #fc8181;
+  }
+  #convertBtn {
+    margin-top: 16px; width: 100%;
+    background: linear-gradient(135deg, #4facfe, #00c6ff);
+    border: none; border-radius: 10px; padding: 14px;
+    font-size: 14px; font-weight: 700; color: #fff;
+    cursor: pointer; letter-spacing: 0.05em;
+    box-shadow: 0 4px 20px rgba(79,172,254,0.3);
+    font-family: inherit; transition: opacity 0.2s;
+  }
+  #convertBtn:hover { opacity: 0.88; }
+  #convertBtn:disabled {
+    background: rgba(79,172,254,0.2); color: #3a5570;
+    cursor: not-allowed; box-shadow: none;
+  }
+
+  /* Preview */
+  .preview-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .badge-row { display: flex; gap: 8px; }
+  .badge {
+    background: rgba(79,172,254,0.1); border: 1px solid rgba(79,172,254,0.2);
+    border-radius: 6px; padding: 4px 10px; font-size: 11px; color: #6eb5f5;
+  }
+  #previewPlaceholder {
+    height: 300px; border: 1px dashed rgba(79,172,254,0.15); border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.02); flex-direction: column; gap: 12px;
+  }
+  #previewPlaceholder .icon { font-size: 32px; opacity: 0.3; }
+  #previewPlaceholder p { font-size: 12px; color: #3a5570; text-align: center; }
+  #previewTable { display: none; border: 1px solid rgba(79,172,254,0.18); border-radius: 12px; overflow: hidden; background: rgba(255,255,255,0.02); }
+  #tableHead {
+    background: #09111f; padding: 8px 12px;
+    display: grid; gap: 6px;
+    font-size: 10px; font-weight: 700; color: #4facfe;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    border-bottom: 1px solid rgba(79,172,254,0.15);
+  }
+  #tableBody { max-height: 260px; overflow-y: auto; }
+  .table-row {
+    padding: 7px 12px; display: grid; gap: 6px;
+    font-size: 11px; border-bottom: 1px solid rgba(255,255,255,0.04);
+    align-items: center;
+  }
+  .table-row:nth-child(even) { background: rgba(255,255,255,0.015); }
+  .row-no { color: #3a5570; font-size: 10px; }
+  .row-url a { color: #4facfe; text-decoration: none; font-size: 10px; }
+  .row-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  #exportBtn {
+    display: none; margin-top: 14px; width: 100%;
+    background: linear-gradient(135deg, #43e97b, #38f9d7);
+    border: none; border-radius: 10px; padding: 14px;
+    font-size: 14px; font-weight: 700; color: #071a10;
+    cursor: pointer; letter-spacing: 0.05em;
+    box-shadow: 0 4px 20px rgba(67,233,123,0.25);
+    font-family: inherit; transition: opacity 0.2s;
+  }
+  #exportBtn:hover { opacity: 0.88; }
+
+  /* CSV Area */
+  #csvSection {
+    display: none; border: 1px solid rgba(67,233,123,0.3); border-radius: 12px;
+    overflow: hidden; background: rgba(67,233,123,0.04);
+  }
+  .csv-header {
+    padding: 12px 16px; border-bottom: 1px solid rgba(67,233,123,0.2);
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(67,233,123,0.07);
+  }
+  .csv-header-title { font-size: 12px; color: #43e97b; font-weight: 700; }
+  .csv-header-right { display: flex; align-items: center; gap: 10px; }
+  .csv-hint-inline { font-size: 11px; color: #5acea0; }
+  #copyBtn {
+    background: rgba(67,233,123,0.15); border: 1px solid rgba(67,233,123,0.4);
+    border-radius: 7px; padding: 7px 18px;
+    font-size: 12px; font-weight: 700; color: #43e97b;
+    cursor: pointer; font-family: inherit; transition: all 0.2s;
+  }
+  #copyBtn:hover { opacity: 0.85; }
+  #copyBtn.done { background: rgba(67,233,123,0.4); color: #fff; }
+  #csvOutput {
+    width: 100%; height: 200px;
+    background: transparent; border: none; outline: none;
+    color: #9ecfb0; font-size: 11.5px; line-height: 1.7;
+    padding: 16px; resize: vertical;
+    font-family: 'Consolas', 'Menlo', monospace;
+  }
+  .csv-footer {
+    padding: 10px 16px; border-top: 1px solid rgba(67,233,123,0.15);
+    font-size: 11px; color: #5acea0;
+  }
+  .csv-footer code { color: #43e97b; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+  ::-webkit-scrollbar-thumb { background: rgba(79,172,254,0.25); border-radius: 3px; }
+
+  @media (max-width: 700px) {
+    .grid { grid-template-columns: 1fr; }
+    header { padding: 16px 20px; }
+    main { padding: 24px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo">🗂</div>
+    <div>
+      <div class="header-title">サイトストラクチャ変換ツール</div>
+      <div class="header-sub">タイトル＋URLのデータからサイト構造表を自動生成</div>
+    </div>
+  </div>
+  <button class="btn-sample" onclick="loadSample()">サンプルを試す</button>
+</header>
+
+<main>
+  <div class="grid">
+    <!-- Left: Input -->
+    <div>
+      <div class="section-label">データ入力（タブ区切り / CSV）</div>
+      <div class="drop-zone" id="dropZone">
+        <textarea id="inputArea" placeholder="タイトルとURLをタブ区切りやCSVで貼り付け&#10;例）&#10;トップページ	https://example.com/&#10;サービス	https://example.com/service/&#10;&#10;※CSVファイルをここにドロップも可"></textarea>
+        <div class="drop-footer">
+          <span id="rowCount">CSVファイルをドロップ可</span>
+          <button class="btn-file" onclick="document.getElementById('fileInput').click()">📂 ファイルを選択</button>
+        </div>
+      </div>
+      <input type="file" id="fileInput" accept=".csv,.tsv,.txt" style="display:none">
+
+      <div class="format-hint">
+        <strong>対応フォーマット</strong>
+        <div>① タブ区切り：<code>タイトル[TAB]URL</code></div>
+        <div>② CSV：<code>"タイトル","URL"</code> または <code>タイトル,URL</code></div>
+        <div class="note">※ URLが含まれない行（ヘッダー等）は自動スキップ</div>
+      </div>
+
+      <div id="errorBox"></div>
+
+      <button id="convertBtn" onclick="doConvert()" disabled>変換する →</button>
+    </div>
+
+    <!-- Right: Preview -->
+    <div>
+      <div class="preview-header">
+        <div class="section-label">プレビュー</div>
+        <div class="badge-row" id="badgeRow" style="display:none">
+          <div class="badge" id="badgePage"></div>
+          <div class="badge" id="badgeDepth"></div>
+        </div>
+      </div>
+
+      <div id="previewPlaceholder">
+        <div class="icon">📋</div>
+        <p>データを入力して「変換する」を押すと<br>ここにプレビューが表示されます</p>
+      </div>
+
+      <div id="previewTable">
+        <div id="tableHead"></div>
+        <div id="tableBody"></div>
+      </div>
+
+      <button id="exportBtn" onclick="doExport()">📋 CSVを表示してコピー</button>
+    </div>
+  </div>
+
+  <!-- CSV Output -->
+  <div id="csvSection">
+    <div class="csv-header">
+      <div class="csv-header-title">📄 CSV出力結果</div>
+      <div class="csv-header-right">
+        <span class="csv-hint-inline">コピー → テキストエディタに貼付 → .csv で保存</span>
+        <button id="copyBtn" onclick="doCopy()">📋 全文コピー</button>
+      </div>
+    </div>
+    <textarea id="csvOutput" readonly onfocus="this.select()"></textarea>
+    <div class="csv-footer">
+      💡 テキストエディタ（メモ帳など）に貼り付けて <code>site_structure.csv</code> という名前で保存すると、ExcelやGoogleスプレッドシートで開けます
+    </div>
+  </div>
+</main>
+
+<script>
+const SAMPLE = "トップページ\thttps://example.com/\nサービス一覧\thttps://example.com/service/\nWebデザイン\thttps://example.com/service/web-design/\nECサイト構築\thttps://example.com/service/ec/\n会社概要\thttps://example.com/company/\nアクセス\thttps://example.com/company/access/\nニュース\thttps://example.com/news/\nお問い合わせ\thttps://example.com/contact/";
+
+let pages = [];
+
+function loadSample() {
+  document.getElementById('inputArea').value = SAMPLE;
+  onInputChange();
+  pages = []; resetPreview(); hideCSV();
+}
+
+function parseInput(text) {
+  const lines = text.trim().split(/\r?\n/).filter(l => l.trim());
+  const rows = [];
+  for (const line of lines) {
+    let parts;
+    if (line.includes("\t")) {
+      parts = line.split("\t");
+    } else {
+      parts = [];
+      let cur = "", inQuote = false;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (c === '"') { inQuote = !inQuote; }
+        else if (c === ',' && !inQuote) { parts.push(cur.trim()); cur = ""; }
+        else { cur += c; }
+      }
+      parts.push(cur.trim());
+    }
+    if (parts.length < 2) continue;
+    const title = parts[0].replace(/^"|"$/g, "").trim();
+    const url = parts[1].replace(/^"|"$/g, "").trim();
+    if (!url.startsWith("http") || !title) continue;
+    rows.push({ title, url });
+  }
+  return rows;
+}
+
+function getDepth(url) {
+  try {
+    const u = new URL(url);
+    const path = u.pathname.replace(/\/$/, "");
+    if (!path) return 1;
+    return path.split("/").filter(Boolean).length + 1;
+  } catch { return 1; }
+}
+
+function toCSV(pages, maxDepth) {
+  const labels = ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th"].slice(0, maxDepth);
+  const header = ["No.", ...labels, "URL"];
+  const esc = v => `"${String(v).replace(/"/g,'""')}"`;
+  const rows = pages.map(p => {
+    const cols = Array(maxDepth).fill("");
+    cols[p.depth - 1] = p.title;
+    return [p.no, ...cols, p.url].map(esc).join(",");
+  });
+  return [header.map(esc).join(","), ...rows].join("\n");
+}
+
+function onInputChange() {
+  const val = document.getElementById('inputArea').value;
+  const lines = val.trim().split("\n").filter(l => l.trim()).length;
+  document.getElementById('rowCount').textContent = val.trim() ? `${lines} 行入力中` : 'CSVファイルをドロップ可';
+  document.getElementById('convertBtn').disabled = !val.trim();
+}
+
+function resetPreview() {
+  document.getElementById('previewPlaceholder').style.display = 'flex';
+  document.getElementById('previewTable').style.display = 'none';
+  document.getElementById('exportBtn').style.display = 'none';
+  document.getElementById('badgeRow').style.display = 'none';
+}
+
+function hideCSV() {
+  document.getElementById('csvSection').style.display = 'none';
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBox');
+  el.textContent = '⚠️ ' + msg;
+  el.style.display = 'block';
+}
+function clearError() {
+  document.getElementById('errorBox').style.display = 'none';
+}
+
+function doConvert() {
+  clearError(); hideCSV();
+  const text = document.getElementById('inputArea').value;
+  if (!text.trim()) { showError("データを入力してください。"); return; }
+  const rows = parseInput(text);
+  if (rows.length === 0) { showError("有効なデータが見つかりませんでした。「タイトル」と「URL」が含まれているか確認してください。"); return; }
+
+  pages = rows.map((r, i) => ({ ...r, depth: getDepth(r.url), no: i + 1 }));
+  const maxDepth = Math.max(...pages.map(p => p.depth));
+  const labels = ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th"].slice(0, maxDepth);
+  const cols = `36px repeat(${maxDepth}, 1fr) 200px`;
+
+  // Badges
+  document.getElementById('badgePage').textContent = pages.length + 'ページ';
+  document.getElementById('badgeDepth').textContent = maxDepth + '階層';
+  document.getElementById('badgeRow').style.display = 'flex';
+
+  // Header
+  const head = document.getElementById('tableHead');
+  head.style.gridTemplateColumns = cols;
+  head.innerHTML = '<div>No.</div>' + labels.map(l => `<div>${l}</div>`).join('') + '<div>URL</div>';
+
+  // Rows
+  const body = document.getElementById('tableBody');
+  body.innerHTML = pages.map((p, i) => {
+    const c = Array(maxDepth).fill("");
+    c[p.depth - 1] = p.title;
+    const cellsHtml = c.map((v, ci) => {
+      const isActive = p.depth - 1 === ci;
+      return `<div style="color:${v ? '#dde3f0' : 'transparent'};font-weight:${isActive ? 700 : 400};padding-left:${isActive ? ci * 6 : 0}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v || '·'}</div>`;
+    }).join('');
+    return `<div class="table-row" style="grid-template-columns:${cols};background:${i%2===0?'transparent':'rgba(255,255,255,0.015)'}">
+      <div class="row-no">${i+1}</div>
+      ${cellsHtml}
+      <div class="row-url"><a href="${p.url}" target="_blank" rel="noopener">${p.url}</a></div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('previewPlaceholder').style.display = 'none';
+  document.getElementById('previewTable').style.display = 'block';
+  document.getElementById('exportBtn').style.display = 'block';
+}
+
+function doExport() {
+  if (pages.length === 0) return;
+  const maxDepth = Math.max(...pages.map(p => p.depth));
+  const csv = toCSV(pages, maxDepth);
+  document.getElementById('csvOutput').value = csv;
+  document.getElementById('csvSection').style.display = 'block';
+  document.getElementById('csvSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function doCopy() {
+  const el = document.getElementById('csvOutput');
+  el.select();
+  el.setSelectionRange(0, 99999);
+  try {
+    document.execCommand('copy');
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✅ コピー完了！';
+    btn.classList.add('done');
+    setTimeout(() => { btn.textContent = '📋 全文コピー'; btn.classList.remove('done'); }, 2500);
+  } catch(e) {
+    // 選択状態なのでCtrl+Cで手動コピー可
+  }
+}
+
+// Input events
+document.getElementById('inputArea').addEventListener('input', onInputChange);
+
+// File input
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('inputArea').value = ev.target.result;
+    onInputChange(); pages = []; resetPreview(); hideCSV();
+  };
+  reader.readAsText(file, 'UTF-8');
+});
+
+// Drag and drop
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragging'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragging'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('dragging');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('inputArea').value = ev.target.result;
+    onInputChange(); pages = []; resetPreview(); hideCSV();
+  };
+  reader.readAsText(file, 'UTF-8');
+});
+</script>
+</body>
+</html>
