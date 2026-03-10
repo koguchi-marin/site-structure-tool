@@ -35,6 +35,21 @@
   .btn-sample:hover { opacity: 0.85; }
 
   main { max-width: 1100px; margin: 0 auto; padding: 36px 24px; }
+  .base-url-bar {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(79,172,254,0.2);
+    border-radius: 12px; padding: 16px 20px; margin-bottom: 24px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .base-url-bar label { font-size: 12px; color: #6eb5f5; font-weight: 700; white-space: nowrap; }
+  #baseUrl {
+    flex: 1; min-width: 200px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(79,172,254,0.25); border-radius: 8px;
+    padding: 9px 14px; font-size: 13px; color: #dde3f0;
+    outline: none; font-family: 'Consolas', 'Menlo', monospace;
+  }
+  #baseUrl::placeholder { color: #2a3f58; }
+  #baseUrl:focus { border-color: rgba(79,172,254,0.5); }
+  .base-url-hint { font-size: 11px; color: #4a6480; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
 
   .section-label {
@@ -198,6 +213,12 @@
 </header>
 
 <main>
+  <!-- Base URL -->
+  <div class="base-url-bar">
+    <label>🔗 基準URL</label>
+    <input type="url" id="baseUrl" placeholder="https://www.example.com/subdir/　（省略するとドメイン直下が基準）">
+    <span class="base-url-hint">ここに入力したURLが1階層目になります</span>
+  </div>
   <div class="grid">
     <!-- Left: Input -->
     <div>
@@ -301,9 +322,16 @@ function parseInput(text) {
   return rows;
 }
 
-function getDepth(url) {
+function getDepth(url, baseUrl) {
   try {
     const u = new URL(url);
+    if (baseUrl) {
+      const base = new URL(baseUrl);
+      // baseのパスセグメント数を引いて相対階層を計算
+      const baseSegments = base.pathname.replace(/\/$/, "").split("/").filter(Boolean).length;
+      const urlSegments = u.pathname.replace(/\/$/, "").split("/").filter(Boolean).length;
+      return Math.max(1, urlSegments - baseSegments + 1);
+    }
     const path = u.pathname.replace(/\/$/, "");
     if (!path) return 1;
     return path.split("/").filter(Boolean).length + 1;
@@ -356,7 +384,8 @@ function doConvert() {
   const rows = parseInput(text);
   if (rows.length === 0) { showError("有効なデータが見つかりませんでした。「タイトル」と「URL」が含まれているか確認してください。"); return; }
 
-  pages = rows.map((r, i) => ({ ...r, depth: getDepth(r.url), no: i + 1 }));
+  const baseUrl = document.getElementById('baseUrl').value.trim();
+  pages = rows.map((r, i) => ({ ...r, depth: getDepth(r.url, baseUrl), no: i + 1 }));
   const maxDepth = Math.max(...pages.map(p => p.depth));
   const labels = ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th"].slice(0, maxDepth);
   const cols = `36px repeat(${maxDepth}, 1fr) 200px`;
